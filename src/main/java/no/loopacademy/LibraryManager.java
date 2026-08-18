@@ -1,74 +1,86 @@
 package no.loopacademy;
+
 import no.loopacademy.Data.Book;
 import no.loopacademy.Data.Member;
+import no.loopacademy.repository.BookRepository;
+import no.loopacademy.repository.InMemoryBookRepository;
+import no.loopacademy.repository.InMemoryMemberRepository;
+import no.loopacademy.repository.MemberRepository;
+import no.loopacademy.service.BorrowingService;
+import no.loopacademy.service.InMemoryBorrowingService;
 
-import java.util.*;
+import java.util.List;
 
+/**
+ * Facade coordinating book/member repositories and the borrowing service.
+ * Depends only on their abstractions, so any implementation can be substituted.
+ */
 public class LibraryManager {
 
-    public final List<Book> books = new ArrayList<>();
-    public final List<Member> members = new ArrayList<>();
-    public final Map<Member, List<Book>> borrowedBooks = new HashMap<>();
+    private final BookRepository bookRepository;
+    private final MemberRepository memberRepository;
+    private final BorrowingService borrowingService;
 
+    public LibraryManager() {
+        this(new InMemoryBookRepository(), new InMemoryMemberRepository(), new InMemoryBorrowingService());
+    }
 
-    public void addBook(Book book) { books.add(book); }
+    public LibraryManager(BookRepository bookRepository, MemberRepository memberRepository, BorrowingService borrowingService) {
+        this.bookRepository = bookRepository;
+        this.memberRepository = memberRepository;
+        this.borrowingService = borrowingService;
+    }
+
+    public void addBook(Book book) {
+        bookRepository.add(book);
+    }
 
     public void removeBook(Book book) {
-        books.removeIf(b -> Objects.equals(b.getTitle(), book.getTitle())
-                && Objects.equals(b.getAuthor(), book.getAuthor()));
+        bookRepository.remove(book);
     }
 
     public void updateBook(String originalTitle, Book updatedBook) {
-        Book b = findBook(originalTitle);
-        if (b != null) {
-            b.setTitle(updatedBook.getTitle());
-            b.setAuthor(updatedBook.getAuthor());
-        }
+        bookRepository.update(originalTitle, updatedBook);
     }
 
     public Book findBook(String title) {
-        for (Book b : books) {
-            if (Objects.equals(b.getTitle(), title)) return b;
-        }
-        return null;
+        return bookRepository.findByTitle(title).orElse(null);
     }
 
+    public List<Book> getBooks() {
+        return bookRepository.findAll();
+    }
 
-    public void registerMember(Member member) { members.add(member); }
+    public void registerMember(Member member) {
+        memberRepository.register(member);
+    }
 
     public void removeMember(Member member) {
-        members.removeIf(m -> Objects.equals(m.getMemberId(), member.getMemberId()));
-        borrowedBooks.remove(member);
+        memberRepository.remove(member);
+        borrowingService.clearBorrowedBooks(member);
     }
 
     public void updateMember(String memberId, Member updatedMember) {
-        Member m = findMember(memberId);
-        if (m != null) {
-            m.setName(updatedMember.getName());
-            m.setMemberId(updatedMember.getMemberId());
-        }
+        memberRepository.update(memberId, updatedMember);
     }
 
     public Member findMember(String memberId) {
-        for (Member m : members) {
-            if (Objects.equals(m.getMemberId(), memberId)) return m;
-        }
-        return null;
+        return memberRepository.findById(memberId).orElse(null);
+    }
+
+    public List<Member> getMembers() {
+        return memberRepository.findAll();
     }
 
     public void borrowBook(Member member, Book book) {
-        borrowedBooks.computeIfAbsent(member, k -> new ArrayList<>()).add(book);
+        borrowingService.borrow(member, book);
     }
 
     public void returnBook(Member member, Book book) {
-        List<Book> list = borrowedBooks.get(member);
-        if (list != null) {
-            list.removeIf(b -> Objects.equals(b.getTitle(), book.getTitle())
-                    && Objects.equals(b.getAuthor(), book.getAuthor()));
-        }
+        borrowingService.returnBook(member, book);
     }
 
     public List<Book> viewBorrowedBooks(Member member) {
-        return borrowedBooks.getOrDefault(member, new ArrayList<>());
+        return borrowingService.viewBorrowedBooks(member);
     }
 }

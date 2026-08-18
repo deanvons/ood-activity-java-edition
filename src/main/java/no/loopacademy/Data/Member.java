@@ -1,5 +1,7 @@
 package no.loopacademy.Data;
 
+import java.util.Objects;
+
 public class Member {
     private String name;
     private String memberId;
@@ -16,4 +18,17 @@ public class Member {
 
     public String getMemberId() { return memberId; }
     public void setMemberId(String memberId) { this.memberId = memberId; }
+
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (!(o instanceof Member)) return false;
+        Member member = (Member) o;
+        return Objects.equals(memberId, member.memberId);
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(memberId);
+    }
 }
